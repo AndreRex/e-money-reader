@@ -43,6 +43,9 @@ interface TapSaldoDao {
     @Query("UPDATE cards SET customLabel = :label WHERE uid = :uid")
     suspend fun updateCardLabel(uid: String, label: String)
 
+    @Query("UPDATE cards SET cardVariant = :variant WHERE uid = :uid")
+    suspend fun updateCardVariant(uid: String, variant: CardVariant)
+
     @Query("DELETE FROM cards WHERE uid = :uid")
     suspend fun deleteCardByUid(uid: String)
 
@@ -72,11 +75,12 @@ interface TapSaldoDao {
         }
     }
 
-    @Query("UPDATE transactions SET customTitle = :customTitle, category = :category WHERE id = :id")
+    @Query("UPDATE transactions SET customTitle = :customTitle, category = :category, blockColorHex = :blockColorHex WHERE id = :id")
     suspend fun updateTransactionDetails(
         id: Long,
         customTitle: String?,
-        category: TransactionCategory
+        category: TransactionCategory,
+        blockColorHex: String?
     )
 
     @Query("SELECT COALESCE(MAX(sequenceNumber), 0) FROM transactions WHERE cardUid = :cardUid")

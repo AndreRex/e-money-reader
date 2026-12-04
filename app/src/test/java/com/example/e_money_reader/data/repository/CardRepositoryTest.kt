@@ -2,6 +2,7 @@ package com.example.e_money_reader.data.repository
 
 import com.example.e_money_reader.data.local.CardEntity
 import com.example.e_money_reader.data.local.CardIssuer
+import com.example.e_money_reader.data.local.CardVariant
 import com.example.e_money_reader.data.local.TapSaldoDao
 import com.example.e_money_reader.data.local.TransactionCategory
 import com.example.e_money_reader.data.local.TransactionEntity
@@ -207,6 +208,35 @@ class CardRepositoryTest {
         assertEquals(-20_000L, txs.first().amount)
     }
 
+    @Test
+    fun updatesAndPreservesCardVariantAndTransactionColorTag() = runTest {
+        val scan = ParsedCardData(
+            uid = "UID_VAR",
+            cardNumber = "6032000099991111",
+            issuer = CardIssuer.MANDIRI,
+            balance = 100_000L,
+            chipTransactions = listOf(ChipTransaction("KV1", -5_000L, 100_000L, 1_000L))
+        )
+        repository.saveScannedCard(scan, nowMillis = 1_000L)
+        repository.updateCardVariant("UID_VAR", CardVariant.GLOW)
+
+        // Rescanning must preserve the selected CardVariant
+        val rescanned = repository.saveScannedCard(scan.copy(balance = 95_000L), nowMillis = 2_000L)
+        assertEquals(CardVariant.GLOW, rescanned.cardVariant)
+
+        val tx = repository.observeTransactions("UID_VAR").first().first()
+        repository.updateTransactionDetails(
+            id = tx.id,
+            customTitle = "Parkir Mall",
+            category = TransactionCategory.PARKING,
+            blockColorHex = "#4ECDC4"
+        )
+        val updatedTx = repository.observeTransactions("UID_VAR").first().first()
+        assertEquals("Parkir Mall", updatedTx.displayTitle)
+        assertEquals(TransactionCategory.PARKING, updatedTx.category)
+        assertEquals("#4ECDC4", updatedTx.blockColorHex)
+    }
+
     private class InMemoryTapSaldoDao : TapSaldoDao {
         private val cardsState = MutableStateFlow<List<CardEntity>>(emptyList())
         private val txsState = MutableStateFlow<List<TransactionEntity>>(emptyList())
@@ -248,6 +278,10 @@ class CardRepositoryTest {
             cardsState.value = cardsState.value.map { if (it.uid == uid) it.copy(customLabel = label) else it }
         }
 
+        override suspend fun updateCardVariant(uid: String, variant: CardVariant) {
+            cardsState.value = cardsState.value.map { if (it.uid == uid) it.copy(cardVariant = variant) else it }
+        }
+
         override suspend fun deleteCardByUid(uid: String) {
             cardsState.value = cardsState.value.filterNot { it.uid == uid }
             txsState.value = txsState.value.filterNot { it.cardUid == uid }
@@ -273,10 +307,11 @@ class CardRepositoryTest {
         override suspend fun updateTransactionDetails(
             id: Long,
             customTitle: String?,
-            category: TransactionCategory
+            category: TransactionCategory,
+            blockColorHex: String?
         ) {
             txsState.value = txsState.value.map {
-                if (it.id == id) it.copy(customTitle = customTitle, category = category) else it
+                if (it.id == id) it.copy(customTitle = customTitle, category = category, blockColorHex = blockColorHex) else it
             }
         }
 

@@ -17,8 +17,15 @@ enum class CardIssuer(val displayName: String) {
 enum class TransactionCategory(val displayName: String) {
     TRANSIT("Transit"),
     TOLL("Toll"),
+    PARKING("Parking"),
     TOPUP("Top-up"),
     OTHER("Other")
+}
+
+enum class CardVariant(val displayName: String, val subtitle: String) {
+    DEFAULT("Default", "Classic dark graphite"),
+    PASTEL("Pastel", "Soft matte sunburst"),
+    GLOW("Glow", "Vibrant radial gradient")
 }
 
 enum class TransactionSource {
@@ -34,7 +41,8 @@ data class CardEntity(
     val customLabel: String,
     val lastBalance: Long,
     val lastScannedAt: Long,
-    val isActive: Boolean
+    val isActive: Boolean,
+    val cardVariant: CardVariant = CardVariant.DEFAULT
 ) {
     val maskedCardNumber: String
         get() {
@@ -73,7 +81,8 @@ data class TransactionEntity(
     val balanceAfter: Long?,
     val category: TransactionCategory,
     val timestamp: Long,
-    val source: TransactionSource
+    val source: TransactionSource,
+    val blockColorHex: String? = null
 ) {
     val displayTitle: String
         get() = customTitle?.trim()?.takeIf { it.isNotEmpty() } ?: "Transaksi #$sequenceNumber"
@@ -100,4 +109,11 @@ class TapSaldoConverters {
     @TypeConverter
     fun toSource(value: String): TransactionSource =
         runCatching { TransactionSource.valueOf(value) }.getOrDefault(TransactionSource.CHIP_LOG)
+
+    @TypeConverter
+    fun fromCardVariant(value: CardVariant): String = value.name
+
+    @TypeConverter
+    fun toCardVariant(value: String): CardVariant =
+        runCatching { CardVariant.valueOf(value) }.getOrDefault(CardVariant.DEFAULT)
 }

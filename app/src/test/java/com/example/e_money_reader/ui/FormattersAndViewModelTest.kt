@@ -2,6 +2,7 @@ package com.example.e_money_reader.ui
 
 import com.example.e_money_reader.data.local.CardEntity
 import com.example.e_money_reader.data.local.CardIssuer
+import com.example.e_money_reader.data.local.CardVariant
 import com.example.e_money_reader.data.local.TapSaldoDao
 import com.example.e_money_reader.data.local.TransactionCategory
 import com.example.e_money_reader.data.local.TransactionEntity
@@ -186,6 +187,10 @@ class FormattersAndViewModelTest {
             cards.value = cards.value.map { if (it.uid == uid) it.copy(customLabel = label) else it }
         }
 
+        override suspend fun updateCardVariant(uid: String, variant: CardVariant) {
+            cards.value = cards.value.map { if (it.uid == uid) it.copy(cardVariant = variant) else it }
+        }
+
         override suspend fun deleteCardByUid(uid: String) {
             cards.value = cards.value.filterNot { it.uid == uid }
             txs.value = txs.value.filterNot { it.cardUid == uid }
@@ -204,8 +209,15 @@ class FormattersAndViewModelTest {
             }
         }
 
-        override suspend fun updateTransactionDetails(id: Long, customTitle: String?, category: TransactionCategory) {
-            txs.value = txs.value.map { if (it.id == id) it.copy(customTitle = customTitle, category = category) else it }
+        override suspend fun updateTransactionDetails(
+            id: Long,
+            customTitle: String?,
+            category: TransactionCategory,
+            blockColorHex: String?
+        ) {
+            txs.value = txs.value.map {
+                if (it.id == id) it.copy(customTitle = customTitle, category = category, blockColorHex = blockColorHex) else it
+            }
         }
 
         override suspend fun getMaxSequenceNumber(cardUid: String): Int =

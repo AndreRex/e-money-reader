@@ -1,6 +1,7 @@
 package com.example.e_money_reader.data.repository
 
 import com.example.e_money_reader.data.local.CardEntity
+import com.example.e_money_reader.data.local.CardVariant
 import com.example.e_money_reader.data.local.TapSaldoDao
 import com.example.e_money_reader.data.local.TransactionCategory
 import com.example.e_money_reader.data.local.TransactionEntity
@@ -36,7 +37,8 @@ class CardRepository(
             customLabel = cardLabel,
             lastBalance = data.balance,
             lastScannedAt = nowMillis,
-            isActive = shouldBeActive
+            isActive = shouldBeActive,
+            cardVariant = existingCard?.cardVariant ?: CardVariant.DEFAULT
         )
 
         val newTransactions = buildMergedTransactions(existingCard, data, nowMillis)
@@ -105,15 +107,32 @@ class CardRepository(
         }
     }
 
+    suspend fun updateCardVariant(uid: String, variant: CardVariant) = writeMutex.withLock {
+        dao.updateCardVariant(uid, variant)
+    }
+
     suspend fun updateTransaction(
         id: Long,
         customTitle: String?,
         category: TransactionCategory
+    ) = updateTransactionDetails(
+        id = id,
+        customTitle = customTitle,
+        category = category,
+        blockColorHex = null
+    )
+
+    suspend fun updateTransactionDetails(
+        id: Long,
+        customTitle: String?,
+        category: TransactionCategory,
+        blockColorHex: String?
     ) = writeMutex.withLock {
         dao.updateTransactionDetails(
             id = id,
             customTitle = customTitle?.trim()?.takeIf { it.isNotEmpty() },
-            category = category
+            category = category,
+            blockColorHex = blockColorHex?.trim()?.takeIf { it.isNotEmpty() }
         )
     }
 
