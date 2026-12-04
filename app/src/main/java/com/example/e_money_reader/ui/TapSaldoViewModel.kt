@@ -8,7 +8,9 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.e_money_reader.data.local.CardEntity
 import com.example.e_money_reader.data.local.CardIssuer
+import com.example.e_money_reader.data.local.CardVariant
 import com.example.e_money_reader.data.local.TapSaldoDatabase
+import com.example.e_money_reader.data.local.ThemePreferences
 import com.example.e_money_reader.data.local.TransactionCategory
 import com.example.e_money_reader.data.local.TransactionEntity
 import com.example.e_money_reader.data.repository.CardRepository
@@ -52,28 +54,68 @@ sealed interface ScanUiState {
     }
 }
 
+interface ThemeStore {
+    fun isDarkTheme(): Boolean
+    fun setDarkTheme(isDark: Boolean)
+}
+
+private class InMemoryThemeStore(initialDark: Boolean = true) : ThemeStore {
+    private var dark: Boolean = initialDark
+    override fun isDarkTheme(): Boolean = dark
+    override fun setDarkTheme(isDark: Boolean) {
+        dark = isDark
+    }
+}
+
+sealed interface ActiveModalSheet {
+    data class CardDetails(val uid: String) : ActiveModalSheet
+    data class CardVariantPicker(val uid: String) : ActiveModalSheet
+    data class RemoveCardConfirm(val uid: String) : ActiveModalSheet
+    data class EditCardLabel(val uid: String) : ActiveModalSheet
+    data class Statements(val uid: String) : ActiveModalSheet
+    data class StatementMonthDetail(val uid: String, val year: Int, val month: Int) : ActiveModalSheet
+    data class EditTransaction(val transaction: TransactionEntity) : ActiveModalSheet
+}
+
+private fun ActiveModalSheet.referencesCard(uid: String): Boolean = when (this) {
+    is ActiveModalSheet.CardDetails -> this.uid == uid
+    is ActiveModalSheet.CardVariantPicker -> this.uid == uid
+    is ActiveModalSheet.RemoveCardConfirm -> this.uid == uid
+    is ActiveModalSheet.EditCardLabel -> this.uid == uid
+    is ActiveModalSheet.Statements -> this.uid == uid
+    is ActiveModalSheet.StatementMonthDetail -> this.uid == uid
+    is ActiveModalSheet.EditTransaction -> this.transaction.cardUid == uid
+}
+
 data class TapSaldoUiState(
     val cards: List<CardEntity> = emptyList(),
     val transactionsByCard: Map<String, List<TransactionEntity>> = emptyMap(),
     val isCardsLoaded: Boolean = false,
     val scanState: ScanUiState = ScanUiState.Idle,
+    val isDarkTheme: Boolean = true,
+    val sheetStack: List<ActiveModalSheet> = emptyList(),
+    val homeBlockColorFilter: String? = null,
+    val monthBlockColorFilter: String? = null,
     val editingCardForLabel: CardEntity? = null,
     val editingTransaction: TransactionEntity? = null,
     val isNfcSupported: Boolean = true,
     val isNfcEnabled: Boolean = true
 ) {
     val isModalSheetOpen: Boolean
-        get() = editingCardForLabel != null || editingTransaction != null
+        get() = editingCardForLabel != null || editingTransaction != null || sheetStack.isNotEmpty()
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TapSaldoViewModel(
     private val repository: CardRepository,
     private val readerManager: EmoneyReaderManager = EmoneyReaderManager.default(),
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val themeStore: ThemeStore = InMemoryThemeStore()
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(TapSaldoUiState())
+    private val _uiState = MutableStateFlow(
+        TapSaldoUiState(isDarkTheme = themeStore.isDarkTheme())
+    )
     val uiState: StateFlow<TapSaldoUiState> = _uiState.asStateFlow()
     private val scanMutex = Mutex()
 
@@ -274,13 +316,72 @@ class TapSaldoViewModel(
         }
     }
 
+    fun toggleTheme() {
+        val next = !_uiState.value.isDarkTheme
+        themeStore.setDarkTheme(next)
+        _uiState.update { it.copy(isDarkTheme = next) }
+    }
+
+    fun pushSheet(sheet: ActiveModalSheet) {
+        _uiState.update { it.copy(sheetStack = it.sheetStack + sheet) }
+    }
+
+    fun popSheet() {
+        _uiState.update { state ->
+            if (state.sheetStack.isEmpty()) state
+            else state.copy(sheetStack = state.sheetStack.dropLast(1))
+        }
+    }
+
+    fun clearSheets() {
+        _uiState.update {
+            it.copy(
+                sheetStack = emptyList(),
+                editingCardForLabel = null,
+                editingTransaction = null
+            )
+        }
+    }
+
+    fun updateCardVariant(uid: String, variant: CardVariant) {
+        viewModelScope.launch(ioDispatcher) {
+            repository.updateCardVariant(uid, variant)
+        }
+    }
+
+    fun updateTransaction(
+        id: Long,
+        customTitle: String?,
+        category: TransactionCategory,
+        blockColorHex: String?
+    ) {
+        viewModelScope.launch(ioDispatcher) {
+            repository.updateTransactionDetails(id, customTitle, category, blockColorHex)
+        }
+    }
+
+    fun setHomeBlockColorFilter(hex: String?) {
+        _uiState.update { it.copy(homeBlockColorFilter = hex) }
+    }
+
+    fun setMonthBlockColorFilter(hex: String?) {
+        _uiState.update { it.copy(monthBlockColorFilter = hex) }
+    }
+
     fun dismissSheets() {
-        _uiState.update { it.copy(editingCardForLabel = null, editingTransaction = null) }
+        clearSheets()
     }
 
     fun deleteCard(uid: String) {
         viewModelScope.launch(ioDispatcher) {
             repository.deleteCard(uid)
+            _uiState.update { state ->
+                state.copy(
+                    sheetStack = state.sheetStack.filterNot { it.referencesCard(uid) },
+                    editingCardForLabel = state.editingCardForLabel?.takeUnless { it.uid == uid },
+                    editingTransaction = state.editingTransaction?.takeUnless { it.cardUid == uid }
+                )
+            }
         }
     }
 
@@ -288,7 +389,15 @@ class TapSaldoViewModel(
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             val dao = TapSaldoDatabase.getInstance(appContext).dao()
-            return TapSaldoViewModel(CardRepository(dao)) as T
+            val themePrefs = ThemePreferences(appContext)
+            val themeStore = object : ThemeStore {
+                override fun isDarkTheme(): Boolean = themePrefs.isDarkTheme()
+                override fun setDarkTheme(isDark: Boolean) = themePrefs.setDarkTheme(isDark)
+            }
+            return TapSaldoViewModel(
+                repository = CardRepository(dao),
+                themeStore = themeStore
+            ) as T
         }
     }
 }
