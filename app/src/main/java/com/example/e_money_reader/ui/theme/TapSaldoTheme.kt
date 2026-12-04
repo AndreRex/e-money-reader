@@ -2,7 +2,11 @@ package com.example.e_money_reader.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -15,6 +19,77 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 
+@Immutable
+data class TapColors(
+    val bgPrimary: Color,
+    val bgSurface: Color,
+    val bgElevated: Color,
+    val borderSubtle: Color,
+    val textPrimary: Color,
+    val textSecondary: Color,
+    val textMuted: Color,
+    val accentGreen: Color,
+    val accentGreenBg: Color,
+    val accentLavender: Color,
+    val accentLavenderBg: Color,
+    val accentRed: Color,
+    val accentRedBg: Color,
+    val primaryButtonBg: Color,
+    val primaryButtonText: Color,
+    val isDark: Boolean
+)
+
+val DarkTapColors = TapColors(
+    bgPrimary = Color(0xFF0B0B0E),
+    bgSurface = Color(0xFF18181D),
+    bgElevated = Color(0xFF222229),
+    borderSubtle = Color(0xFF262630),
+    textPrimary = Color(0xFFFFFFFF),
+    textSecondary = Color(0xFF9CA3AF),
+    textMuted = Color(0xFF6B7280),
+    accentGreen = Color(0xFF22C55E),
+    accentGreenBg = Color(0xFF142A1E),
+    accentLavender = Color(0xFF9188F2),
+    accentLavenderBg = Color(0xFF23203A),
+    accentRed = Color(0xFFF87171),
+    accentRedBg = Color(0xFF2A181B),
+    primaryButtonBg = Color(0xFFFFFFFF),
+    primaryButtonText = Color(0xFF0B0B0E),
+    isDark = true
+)
+
+val LightTapColors = TapColors(
+    bgPrimary = Color(0xFFF3F4F6),
+    bgSurface = Color(0xFFFFFFFF),
+    bgElevated = Color(0xFFECEEF2),
+    borderSubtle = Color(0xFFE5E7EB),
+    textPrimary = Color(0xFF111827),
+    textSecondary = Color(0xFF6B7280),
+    textMuted = Color(0xFF9CA3AF),
+    accentGreen = Color(0xFF16A34A),
+    accentGreenBg = Color(0xFFDCFCE7),
+    accentLavender = Color(0xFF6366F1),
+    accentLavenderBg = Color(0xFFEEF2FF),
+    accentRed = Color(0xFFDC2626),
+    accentRedBg = Color(0xFFFEE2E2),
+    primaryButtonBg = Color(0xFF111827),
+    primaryButtonText = Color(0xFFFFFFFF),
+    isDark = false
+)
+
+val LocalTapColors = staticCompositionLocalOf { DarkTapColors }
+
+val BlockColorSwatches: List<Pair<String, String>> = listOf(
+    "#2C2C34" to "Graphite",
+    "#9188F2" to "Lavender",
+    "#22C55E" to "Emerald",
+    "#F59E0B" to "Amber",
+    "#EF4444" to "Coral",
+    "#0D9488" to "Teal",
+    "#FFFFFF" to "Pure White"
+)
+
+// Legacy dark-only constants preserved for untouched screens until Tasks 4-6 migrate them.
 val TapBgPrimary = Color(0xFF0B0B0E)
 val TapBgSurface = Color(0xFF18181D)
 val TapBgElevated = Color(0xFF222229)
@@ -31,25 +106,57 @@ val TapAccentRedBg = Color(0xFF2A181B)
 val TapGoldChip = Color(0xFFEAB308)
 
 private val TapDarkColorScheme = darkColorScheme(
-    primary = TapTextPrimary,
-    onPrimary = TapBgPrimary,
-    secondary = TapAccentLavender,
-    tertiary = TapAccentGreen,
-    background = TapBgPrimary,
-    onBackground = TapTextPrimary,
-    surface = TapBgSurface,
-    onSurface = TapTextPrimary,
-    surfaceVariant = TapBgElevated,
-    outline = TapBorderSubtle,
-    error = TapAccentRed
+    primary = DarkTapColors.primaryButtonBg,
+    onPrimary = DarkTapColors.primaryButtonText,
+    secondary = DarkTapColors.accentLavender,
+    tertiary = DarkTapColors.accentGreen,
+    background = DarkTapColors.bgPrimary,
+    onBackground = DarkTapColors.textPrimary,
+    surface = DarkTapColors.bgSurface,
+    onSurface = DarkTapColors.textPrimary,
+    surfaceVariant = DarkTapColors.bgElevated,
+    outline = DarkTapColors.borderSubtle,
+    error = DarkTapColors.accentRed
+)
+
+private val TapLightColorScheme = lightColorScheme(
+    primary = LightTapColors.primaryButtonBg,
+    onPrimary = LightTapColors.primaryButtonText,
+    secondary = LightTapColors.accentLavender,
+    tertiary = LightTapColors.accentGreen,
+    background = LightTapColors.bgPrimary,
+    onBackground = LightTapColors.textPrimary,
+    surface = LightTapColors.bgSurface,
+    onSurface = LightTapColors.textPrimary,
+    surfaceVariant = LightTapColors.bgElevated,
+    outline = LightTapColors.borderSubtle,
+    error = LightTapColors.accentRed
 )
 
 @Composable
-fun TapSaldoTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = TapDarkColorScheme,
-        content = content
-    )
+fun TapSaldoTheme(
+    darkTheme: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    val tapColors = if (darkTheme) DarkTapColors else LightTapColors
+    val materialScheme = if (darkTheme) TapDarkColorScheme else TapLightColorScheme
+
+    CompositionLocalProvider(LocalTapColors provides tapColors) {
+        MaterialTheme(
+            colorScheme = materialScheme,
+            content = content
+        )
+    }
+}
+
+fun parseHexColorOrNull(hex: String?): Color? {
+    val clean = hex?.trim()?.removePrefix("#") ?: return null
+    if (clean.length != 6 && clean.length != 8) return null
+    return runCatching {
+        val value = clean.toLong(16)
+        val argb = if (clean.length == 6) value or 0xFF000000L else value
+        Color(argb.toInt())
+    }.getOrNull()
 }
 
 fun issuerCardGradient(issuer: CardIssuer): Brush {
@@ -109,6 +216,11 @@ fun formatRelativeTime(timestampMillis: Long, nowMillis: Long = System.currentTi
 
 fun formatDateTimeShort(timestampMillis: Long): String {
     val fmt = SimpleDateFormat("dd MMM, HH:mm", Locale.forLanguageTag("id-ID"))
+    return fmt.format(Date(timestampMillis))
+}
+
+fun formatTimeOnly(timestampMillis: Long): String {
+    val fmt = SimpleDateFormat("HH:mm", Locale.forLanguageTag("id-ID"))
     return fmt.format(Date(timestampMillis))
 }
 
