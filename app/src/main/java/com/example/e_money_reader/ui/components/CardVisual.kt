@@ -24,8 +24,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -108,6 +110,150 @@ fun CardVisual(
             CardOrientation.MINI -> MiniCardContent(card = card)
             CardOrientation.HORIZONTAL -> HorizontalCardContent(card = card)
             CardOrientation.VERTICAL -> VerticalCardContent(card = card)
+        }
+    }
+}
+
+/**
+ * Top-docked partial vertical card used in CardDetailsSheet (matching Figma `Card Details (Vertical)`):
+ * flush to the sheet's top edge (flat top, rounded bottom corners only, 236dp x 248dp),
+ * with the drag-handle pill overlaid inside the card.
+ */
+@Composable
+fun SheetDockedCardVisual(
+    card: CardEntity,
+    modifier: Modifier = Modifier
+) {
+    val variant = card.cardVariant
+    val cornerRadius = 20.dp
+    val shape = RoundedCornerShape(
+        topStart = 0.dp,
+        topEnd = 0.dp,
+        bottomStart = cornerRadius,
+        bottomEnd = cornerRadius
+    )
+    val borderColor = cardBorderColor(card.issuer, variant)
+    val handleColor = if (variant == CardVariant.PASTEL) {
+        pastelInkColor(card.issuer).copy(alpha = 0.25f)
+    } else {
+        Color.White.copy(alpha = 0.35f)
+    }
+    val numberColor = when (variant) {
+        CardVariant.DEFAULT -> Color.White.copy(alpha = 0.80f)
+        CardVariant.PASTEL -> pastelInkColor(card.issuer)
+        CardVariant.GLOW -> Color.White.copy(alpha = 0.92f)
+    }
+
+    Box(
+        modifier = modifier
+            .size(width = 236.dp, height = 248.dp)
+            .clip(shape)
+            .drawWithContent {
+                drawContent()
+                val strokePx = 1.dp.toPx()
+                val half = strokePx / 2f
+                val r = cornerRadius.toPx()
+                val borderPath = Path().apply {
+                    moveTo(half, 0f)
+                    lineTo(half, size.height - r)
+                    arcTo(
+                        rect = Rect(
+                            left = half,
+                            top = size.height - 2f * r + half,
+                            right = 2f * r - half,
+                            bottom = size.height - half
+                        ),
+                        startAngleDegrees = 180f,
+                        sweepAngleDegrees = -90f,
+                        forceMoveTo = false
+                    )
+                    lineTo(size.width - r, size.height - half)
+                    arcTo(
+                        rect = Rect(
+                            left = size.width - 2f * r + half,
+                            top = size.height - 2f * r + half,
+                            right = size.width - half,
+                            bottom = size.height - half
+                        ),
+                        startAngleDegrees = 90f,
+                        sweepAngleDegrees = -90f,
+                        forceMoveTo = false
+                    )
+                    lineTo(size.width - half, 0f)
+                }
+                drawPath(
+                    path = borderPath,
+                    color = borderColor,
+                    style = Stroke(width = strokePx)
+                )
+            }
+    ) {
+        CardVariantBackground(
+            issuer = card.issuer,
+            variant = variant,
+            orientation = CardOrientation.VERTICAL,
+            modifier = Modifier.matchParentSize()
+        )
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 21.dp)
+                .padding(top = 14.dp, bottom = 21.dp)
+        ) {
+            // Top drag handle pill overlaid inside card
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .size(width = 32.dp, height = 4.dp)
+                    .clip(CircleShape)
+                    .background(handleColor)
+            )
+
+            // Top-right contactless waves icon on Pastel & Glow
+            if (variant != CardVariant.DEFAULT) {
+                ContactlessWavesIcon(
+                    tint = if (variant == CardVariant.PASTEL) {
+                        pastelInkColor(card.issuer).copy(alpha = 0.85f)
+                    } else {
+                        Color.White.copy(alpha = 0.90f)
+                    },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(16.dp)
+                )
+            }
+
+            // Middle-left: Brand Logo directly above EMV chip
+            Column(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .offset(y = (-6).dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalAlignment = Alignment.Start
+            ) {
+                IssuerBrandMark(
+                    issuer = card.issuer,
+                    variant = variant,
+                    logoSize = LogoScale.LARGE
+                )
+                SmoothEmvChip(
+                    variant = variant,
+                    width = 36.dp,
+                    height = 28.dp,
+                    cornerRadius = 7.dp
+                )
+            }
+
+            // Bottom-left: Last 4 digits
+            Text(
+                text = card.lastFourDigits(),
+                color = numberColor,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.7.sp,
+                modifier = Modifier.align(Alignment.BottomStart)
+            )
         }
     }
 }

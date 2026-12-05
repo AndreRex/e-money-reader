@@ -75,6 +75,8 @@ fun CardDetailsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        dragHandle = null,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
         containerColor = tapColors.bgSurface,
         contentColor = tapColors.textPrimary
     ) {
@@ -85,31 +87,27 @@ fun CardDetailsSheet(
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            CardVisual(
-                card = card,
-                orientation = CardOrientation.VERTICAL,
-                modifier = Modifier.width(208.dp)
-            )
+            SheetDockedCardVisual(card = card)
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(28.dp),
+                horizontalArrangement = Arrangement.spacedBy(32.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CircleActionButton(
                     icon = Icons.Rounded.Palette,
                     label = "Custom",
                     iconTint = tapColors.accentLavender,
-                    containerColor = tapColors.accentLavenderBg,
+                    containerColor = tapColors.bgElevated,
                     onClick = onOpenVariantPicker
                 )
                 CircleActionButton(
                     icon = Icons.Rounded.DeleteOutline,
                     label = "Delete",
                     iconTint = tapColors.accentRed,
-                    containerColor = tapColors.accentRedBg,
+                    containerColor = tapColors.bgElevated,
                     onClick = onOpenRemoveConfirm
                 )
             }
@@ -533,13 +531,14 @@ private fun CircleActionButton(
     val tapColors = LocalTapColors.current
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(50.dp)
+                .size(56.dp)
                 .clip(CircleShape)
                 .background(containerColor)
+                .border(1.dp, tapColors.borderSubtle, CircleShape)
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center
         ) {
@@ -554,7 +553,7 @@ private fun CircleActionButton(
             text = label,
             color = tapColors.textSecondary,
             fontSize = 12.sp,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.SemiBold
         )
     }
 }
