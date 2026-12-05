@@ -261,8 +261,7 @@ class MainActivity : AppCompatActivity() {
                                     selectedBlockColorHex = uiState.monthBlockColorFilter,
                                     onDismiss = viewModel::popSheet,
                                     onSelectMonth = { year, month ->
-                                        viewModel.popSheet()
-                                        viewModel.pushSheet(
+                                        viewModel.replaceTopSheet(
                                             ActiveModalSheet.StatementMonthDetail(
                                                 uid = card.uid,
                                                 year = year,

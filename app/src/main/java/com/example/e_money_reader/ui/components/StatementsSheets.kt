@@ -583,14 +583,28 @@ fun StatementMonthDetailSheet(
                 }
             } else {
                 groupedByDay.forEach { (dayLabel, dayTxs) ->
+                    val dayNet = dayTxs.sumOf { it.amount }
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = dayLabel,
-                            color = tapColors.textSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(start = 4.dp)
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = dayLabel,
+                                color = tapColors.textSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = formatSignedRupiah(dayNet),
+                                color = if (dayNet > 0L) tapColors.accentGreen else tapColors.textSecondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()

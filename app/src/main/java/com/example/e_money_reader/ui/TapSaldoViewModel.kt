@@ -333,6 +333,17 @@ class TapSaldoViewModel(
         }
     }
 
+    fun replaceTopSheet(sheet: ActiveModalSheet) {
+        _uiState.update { state ->
+            val updatedStack = if (state.sheetStack.isEmpty()) {
+                listOf(sheet)
+            } else {
+                state.sheetStack.dropLast(1) + sheet
+            }
+            state.copy(sheetStack = updatedStack)
+        }
+    }
+
     fun clearSheets() {
         _uiState.update {
             it.copy(

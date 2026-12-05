@@ -5,7 +5,7 @@ import android.content.Context
 class ThemePreferences(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    fun isDarkTheme(): Boolean = prefs.getBoolean(KEY_DARK_THEME, false)
+    fun isDarkTheme(): Boolean = prefs.getBoolean(KEY_DARK_THEME, true)
 
     fun setDarkTheme(isDark: Boolean) {
         prefs.edit().putBoolean(KEY_DARK_THEME, isDark).apply()
