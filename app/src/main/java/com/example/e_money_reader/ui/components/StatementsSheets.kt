@@ -611,7 +611,6 @@ fun StatementMonthDetailSheet(
                                 .clip(RoundedCornerShape(18.dp))
                                 .background(tapColors.bgPrimary)
                                 .border(1.dp, tapColors.borderSubtle, RoundedCornerShape(18.dp))
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             dayTxs.forEachIndexed { idx, tx ->
                                 TransactionRow(

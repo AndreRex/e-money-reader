@@ -56,7 +56,6 @@ fun TransactionRow(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
                 .clickable(onClick = onClick)
         ) {
             if (ribbonColor != null) {
@@ -65,8 +64,8 @@ fun TransactionRow(
                     borderColor = tapColors.borderSubtle,
                     modifier = Modifier
                         .align(Alignment.CenterStart)
-                        .width(8.dp)
-                        .height(34.dp)
+                        .width(14.dp)
+                        .height(24.dp)
                 )
             }
 
@@ -74,10 +73,10 @@ fun TransactionRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(
-                        start = if (ribbonColor != null) 14.dp else 6.dp,
-                        end = 6.dp,
-                        top = 10.dp,
-                        bottom = 10.dp
+                        start = if (ribbonColor != null) 24.dp else 16.dp,
+                        end = 16.dp,
+                        top = 14.dp,
+                        bottom = 14.dp
                     ),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -130,8 +129,7 @@ fun TransactionRow(
         if (showDivider) {
             HorizontalDivider(
                 color = tapColors.borderSubtle,
-                thickness = 1.dp,
-                modifier = Modifier.padding(horizontal = 6.dp)
+                thickness = 1.dp
             )
         }
     }
@@ -208,7 +206,7 @@ private fun LeftEdgeBookmarkRibbon(
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
-        val notchDepth = w * 0.45f
+        val notchDepth = w * 0.34f
         val path = Path().apply {
             moveTo(0f, 0f)
             lineTo(w, 0f)

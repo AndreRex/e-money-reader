@@ -301,7 +301,7 @@ fun HomeScreen(
                                 }
 
                                 SurfaceCard(
-                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    contentPadding = PaddingValues(0.dp),
                                     verticalSpacing = 0.dp
                                 ) {
                                     txsInDay.forEachIndexed { index, tx ->
