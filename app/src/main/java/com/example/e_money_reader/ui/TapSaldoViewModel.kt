@@ -266,13 +266,32 @@ class TapSaldoViewModel(
                     ChipTransaction("SIM-F3", -15_000L, 72_000L, now - 600_000L)
                 )
             )
-            else -> ParsedCardData(
-                uid = "041122331109",
-                cardNumber = "7546120000001109",
+            CardIssuer.BRI_BRIZZI -> ParsedCardData(
+                uid = "045566779104",
+                cardNumber = "6013500012349104",
+                issuer = CardIssuer.BRI_BRIZZI,
+                balance = 95_000L,
+                chipTransactions = listOf(
+                    ChipTransaction("SIM-R1", 100_000L, 100_000L, now - 129_600_000L),
+                    ChipTransaction("SIM-R2", -5_000L, 95_000L, now - 1_800_000L)
+                )
+            )
+            CardIssuer.BNI_TAPCASH -> ParsedCardData(
+                uid = "041122333562",
+                cardNumber = "7546120000003562",
                 issuer = CardIssuer.BNI_TAPCASH,
                 balance = 24_500L,
                 chipTransactions = listOf(
                     ChipTransaction("SIM-B1", -3_000L, 24_500L, now - 7_200_000L)
+                )
+            )
+            CardIssuer.UNKNOWN -> ParsedCardData(
+                uid = "048877667190",
+                cardNumber = "8800120000007190",
+                issuer = CardIssuer.UNKNOWN,
+                balance = 50_000L,
+                chipTransactions = listOf(
+                    ChipTransaction("SIM-U1", -6_500L, 50_000L, now - 3_600_000L)
                 )
             )
         }

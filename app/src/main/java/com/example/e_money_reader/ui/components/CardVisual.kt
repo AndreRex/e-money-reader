@@ -638,7 +638,61 @@ private fun IssuerBrandMark(
             }
         }
 
-        CardIssuer.BCA_FLAZZ,
+        CardIssuer.BCA_FLAZZ -> {
+            val textColor = if (isPastel) Color(0xFF0C4A6E) else Color.White
+            val accentColor = when {
+                isGlow -> Color.White.copy(alpha = 0.90f)
+                isPastel -> Color(0xFF0284C7)
+                else -> Color(0xFF38BDF8)
+            }
+            val fontSize = if (isLarge) 25.sp else 21.sp
+
+            Row(
+                modifier = modifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text(
+                    text = "Flazz",
+                    color = textColor,
+                    fontSize = fontSize,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontStyle = FontStyle.Italic,
+                    letterSpacing = (-0.5).sp,
+                    maxLines = 1
+                )
+                // Signature Flazz speed dot/arc accent
+                Canvas(
+                    modifier = Modifier.size(
+                        width = if (isLarge) 14.dp else 12.dp,
+                        height = if (isLarge) 18.dp else 15.dp
+                    )
+                ) {
+                    val w = size.width
+                    val h = size.height
+                    val stroke = (if (isLarge) 2.6.dp else 2.2.dp).toPx()
+                    drawArc(
+                        color = accentColor,
+                        startAngle = -55f,
+                        sweepAngle = 110f,
+                        useCenter = false,
+                        topLeft = Offset(-w * 0.45f, h * 0.14f),
+                        size = Size(w * 1.15f, h * 0.72f),
+                        style = Stroke(width = stroke, cap = StrokeCap.Round)
+                    )
+                    drawArc(
+                        color = accentColor.copy(alpha = 0.65f),
+                        startAngle = -45f,
+                        sweepAngle = 90f,
+                        useCenter = false,
+                        topLeft = Offset(-w * 0.15f, h * 0.04f),
+                        size = Size(w * 1.10f, h * 0.92f),
+                        style = Stroke(width = stroke * 0.85f, cap = StrokeCap.Round)
+                    )
+                }
+            }
+        }
+
         CardIssuer.UNKNOWN -> {
             val textColor = if (isPastel) Color(0xFF1E293B) else Color.White
             Text(
@@ -864,7 +918,12 @@ private fun defaultColorsForIssuer(issuer: CardIssuer): DefaultCardColors = when
         stop100 = Color(0xFF003740),
         radialHighlight = Color(0xFFFB923C).copy(alpha = 0.26f)
     )
-    CardIssuer.BCA_FLAZZ,
+    CardIssuer.BCA_FLAZZ -> DefaultCardColors(
+        stop0 = Color(0xFF0060AF),
+        stop50 = Color(0xFF004282),
+        stop100 = Color(0xFF00224A),
+        radialHighlight = Color(0xFF38BDF8).copy(alpha = 0.30f)
+    )
     CardIssuer.UNKNOWN -> DefaultCardColors(
         stop0 = Color(0xFF2E3244),
         stop50 = Color(0xFF1E2130),
@@ -877,7 +936,7 @@ private fun pastelColorsForIssuer(issuer: CardIssuer): Pair<Color, Color> = when
     CardIssuer.MANDIRI -> Color(0xFFFEF3C7) to Color(0xFFFDE494)
     CardIssuer.BRI_BRIZZI -> Color(0xFFEAE8FF) to Color(0xFFDAD5FC)
     CardIssuer.BNI_TAPCASH -> Color(0xFFFFE7C2) to Color(0xFFFAD59D)
-    CardIssuer.BCA_FLAZZ,
+    CardIssuer.BCA_FLAZZ -> Color(0xFFDCF8F7) to Color(0xFFBDECEB)
     CardIssuer.UNKNOWN -> Color(0xFFE9EEF4) to Color(0xFFD8E0EA)
 }
 
@@ -885,7 +944,7 @@ private fun pastelInkColor(issuer: CardIssuer): Color = when (issuer) {
     CardIssuer.MANDIRI -> Color(0xFF0F1463)
     CardIssuer.BRI_BRIZZI -> Color(0xFF0F1463)
     CardIssuer.BNI_TAPCASH -> Color(0xFF4A2105)
-    CardIssuer.BCA_FLAZZ,
+    CardIssuer.BCA_FLAZZ -> Color(0xFF0C4A6E)
     CardIssuer.UNKNOWN -> Color(0xFF1E293B)
 }
 
@@ -910,7 +969,13 @@ private fun glowStopsForIssuer(issuer: CardIssuer): Array<Pair<Float, Color>> = 
         0.78f to Color(0xFFFB9745),
         1.00f to Color(0xFFFDBA74)
     )
-    CardIssuer.BCA_FLAZZ,
+    CardIssuer.BCA_FLAZZ -> arrayOf(
+        0.00f to Color(0xFF0369A1),
+        0.28f to Color(0xFF0284C7),
+        0.56f to Color(0xFF06B6D4),
+        0.78f to Color(0xFF38BDF8),
+        1.00f to Color(0xFFA5F3FC)
+    )
     CardIssuer.UNKNOWN -> arrayOf(
         0.00f to Color(0xFF7E00FF),
         0.28f to Color(0xFF8E27EE),
@@ -925,14 +990,14 @@ private fun cardBorderColor(issuer: CardIssuer, variant: CardVariant): Color = w
         CardIssuer.MANDIRI -> Color(0xFF38BDF8).copy(alpha = 0.35f)
         CardIssuer.BRI_BRIZZI -> Color(0xFF60A5FA).copy(alpha = 0.40f)
         CardIssuer.BNI_TAPCASH -> Color(0xFF2DD4BF).copy(alpha = 0.35f)
-        CardIssuer.BCA_FLAZZ,
+        CardIssuer.BCA_FLAZZ -> Color(0xFF22D3EE).copy(alpha = 0.40f)
         CardIssuer.UNKNOWN -> Color(0xFF64748B).copy(alpha = 0.40f)
     }
     CardVariant.PASTEL -> when (issuer) {
         CardIssuer.MANDIRI -> Color(0xFFF3DF9E)
         CardIssuer.BRI_BRIZZI -> Color(0xFFD4D0FA)
         CardIssuer.BNI_TAPCASH -> Color(0xFFF5CE93)
-        CardIssuer.BCA_FLAZZ,
+        CardIssuer.BCA_FLAZZ -> Color(0xFF9DE0DE)
         CardIssuer.UNKNOWN -> Color(0xFFCFD8E3)
     }
     CardVariant.GLOW -> Color.White.copy(alpha = 0.25f)
@@ -951,7 +1016,7 @@ private fun CardIssuer.miniLabel(): String = when (this) {
     CardIssuer.MANDIRI -> "mandırı"
     CardIssuer.BRI_BRIZZI -> "BRIZZI"
     CardIssuer.BNI_TAPCASH -> "TapCash"
-    CardIssuer.BCA_FLAZZ,
+    CardIssuer.BCA_FLAZZ -> "Flazz"
     CardIssuer.UNKNOWN -> "e-money"
 }
 
