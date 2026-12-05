@@ -2,12 +2,14 @@ package com.example.e_money_reader.ui.screens
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,11 +29,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.Label
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.rounded.Nfc
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,59 +48,67 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.example.e_money_reader.data.local.CardEntity
 import com.example.e_money_reader.data.local.TransactionEntity
-import com.example.e_money_reader.ui.components.EmoneyCardVisual
+import com.example.e_money_reader.ui.TapSaldoUiState
+import com.example.e_money_reader.ui.components.ActivityBarChart
+import com.example.e_money_reader.ui.components.BlockColorFilterCard
+import com.example.e_money_reader.ui.components.CardOrientation
+import com.example.e_money_reader.ui.components.CardVisual
 import com.example.e_money_reader.ui.components.TransactionRow
-import com.example.e_money_reader.ui.theme.TapAccentGreen
-import com.example.e_money_reader.ui.theme.TapAccentGreenBg
-import com.example.e_money_reader.ui.theme.TapAccentLavender
-import com.example.e_money_reader.ui.theme.TapAccentLavenderBg
-import com.example.e_money_reader.ui.theme.TapBgPrimary
-import com.example.e_money_reader.ui.theme.TapBgSurface
-import com.example.e_money_reader.ui.theme.TapBorderSubtle
-import com.example.e_money_reader.ui.theme.TapTextMuted
-import com.example.e_money_reader.ui.theme.TapTextPrimary
-import com.example.e_money_reader.ui.theme.TapTextSecondary
+import com.example.e_money_reader.ui.model.TapSaldoAnalytics
+import com.example.e_money_reader.ui.model.TodaySpendSummary
+import com.example.e_money_reader.ui.theme.LocalTapColors
 import com.example.e_money_reader.ui.theme.formatDayGroupHeader
 import com.example.e_money_reader.ui.theme.formatRelativeTime
 import com.example.e_money_reader.ui.theme.formatRupiah
 import com.example.e_money_reader.ui.theme.formatSignedRupiah
+import com.example.e_money_reader.ui.theme.formatTimeOnly
+import java.util.Calendar
 import kotlinx.coroutines.launch
 
 @Composable
 fun HomeScreen(
-    cards: List<CardEntity>,
-    transactionsByCard: Map<String, List<TransactionEntity>>,
-    isCardsLoaded: Boolean,
-    onOpenDetail: (String) -> Unit,
-    onOpenScan: () -> Unit,
-    onEditCardLabel: (CardEntity) -> Unit,
+    uiState: TapSaldoUiState,
+    onOpenCardDetails: (CardEntity) -> Unit,
+    onOpenStatements: (CardEntity) -> Unit,
+    onEditLabel: (CardEntity) -> Unit,
+    onScanNfc: () -> Unit,
     onEditTransaction: (TransactionEntity) -> Unit,
+    onSelectBlockColorFilter: (String?) -> Unit,
+    onToggleTheme: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tapColors = LocalTapColors.current
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(TapBgPrimary)
+            .background(tapColors.bgPrimary)
             .statusBarsPadding()
     ) {
-        if (!isCardsLoaded) {
+        if (!uiState.isCardsLoaded) {
             return@Column
         }
-        if (cards.isEmpty()) {
-            EmptyWalletState(onOpenScan = onOpenScan)
+        if (uiState.cards.isEmpty()) {
+            EmptyWalletState(
+                isDarkTheme = uiState.isDarkTheme,
+                onScanNfc = onScanNfc,
+                onToggleTheme = onToggleTheme
+            )
             return@Column
         }
 
+        val cards = uiState.cards
         val activeIndex = remember(cards) {
             cards.indexOfFirst { it.isActive }.coerceAtLeast(0)
         }
@@ -114,12 +128,25 @@ fun HomeScreen(
 
         val currentPage = pagerState.currentPage.coerceIn(0, cards.lastIndex)
         val selectedCard = cards[currentPage]
-        val cardTransactions = transactionsByCard[selectedCard.uid].orEmpty()
-        val groupedTransactions = remember(cardTransactions) {
-            cardTransactions.groupBy { formatDayGroupHeader(it.timestamp) }
+        val cardTransactions = uiState.transactionsByCard[selectedCard.uid].orEmpty()
+
+        val analyticsSnapshot = remember(cardTransactions) {
+            val nowMillis = System.currentTimeMillis()
+            HomeCardAnalytics(
+                sixDayBars = TapSaldoAnalytics.computeSixDayActivity(cardTransactions, nowMillis),
+                lastTopUp = TapSaldoAnalytics.findLastTopUp(cardTransactions),
+                todaySpend = TapSaldoAnalytics.computeTodaySpend(cardTransactions, nowMillis),
+                latestTodaySpend = findLatestTodaySpend(cardTransactions, nowMillis)
+            )
         }
 
-        // Minimalist Sticky Top Bar: no left/right buttons, only centered pager indicator
+        val filteredTransactions = remember(cardTransactions, uiState.homeBlockColorFilter) {
+            TapSaldoAnalytics.filterTransactionsByColor(cardTransactions, uiState.homeBlockColorFilter)
+        }
+        val groupedTransactions = remember(filteredTransactions) {
+            filteredTransactions.groupBy { formatDayGroupHeader(it.timestamp) }
+        }
+
         MinimalistPagerTopBar(
             pageCount = cards.size,
             currentPage = currentPage,
@@ -148,7 +175,6 @@ fun HomeScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 36.dp)
         ) {
-            // Item 0: Vertical Card Pager (bottom half tucked behind the foreground bubbles, hides as user scrolls down)
             item(key = "vertical_card_pager") {
                 Box(
                     modifier = Modifier
@@ -168,118 +194,203 @@ fun HomeScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) { page ->
                         val card = cards[page]
-                        EmoneyCardVisual(
+                        CardVisual(
                             card = card,
-                            showDetailPill = true,
-                            showBottomBalance = false,
-                            onDetailClick = { onOpenDetail(card.uid) },
+                            orientation = CardOrientation.VERTICAL,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(fullCardHeight)
+                                .clickable { onOpenCardDetails(card) }
                         )
                     }
                 }
             }
 
-            // Item 1+: Foreground Separate Bubbles Container (masks lower half of vertical card cleanly)
-            item(key = "foreground_bubbles_top") {
+            item(key = "foreground_summary_cards") {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .zIndex(1f)
                         .background(
-                            color = TapBgPrimary,
+                            color = tapColors.bgPrimary,
                             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
                         )
                         .padding(horizontal = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Bubble 1: Card Balance + Scan NFC Card
-                    BalanceAndScanBubble(
+                    BalanceSummaryCard(
                         card = selectedCard,
-                        onScanClick = onOpenScan
+                        analytics = analyticsSnapshot,
+                        onViewDetails = { onOpenCardDetails(selectedCard) },
+                        onEditLabel = { onEditLabel(selectedCard) },
+                        onScanNfc = onScanNfc
                     )
 
-                    // Bubble 2: Edit Card Label & Details Quick Action
-                    CardLabelQuickBubble(
-                        card = selectedCard,
-                        onClick = { onEditCardLabel(selectedCard) }
+                    StatementsEntryCard(
+                        onClick = { onOpenStatements(selectedCard) }
+                    )
+
+                    BlockColorFilterCard(
+                        selectedColorHex = uiState.homeBlockColorFilter,
+                        onSelectColor = onSelectBlockColorFilter
                     )
                 }
             }
 
-            if (groupedTransactions.isEmpty()) {
-                item(key = "empty_tx_bubble") {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .zIndex(1f)
-                            .background(TapBgPrimary)
-                            .padding(horizontal = 20.dp, vertical = 12.dp)
-                    ) {
-                        BubbleContainer {
-                            Text(
-                                text = "Belum ada riwayat transaksi tercatat",
-                                color = TapTextPrimary,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                text = "Transaksi dari chip kartu atau perubahan saldo akan otomatis tersimpan setiap kali kamu melakukan scan NFC.",
-                                color = TapTextSecondary,
-                                fontSize = 12.sp
+            when {
+                cardTransactions.isEmpty() -> {
+                    item(key = "empty_tx_card") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .zIndex(1f)
+                                .background(tapColors.bgPrimary)
+                                .padding(horizontal = 20.dp, vertical = 12.dp)
+                        ) {
+                            EmptyTransactionsCard()
+                        }
+                    }
+                }
+
+                filteredTransactions.isEmpty() && uiState.homeBlockColorFilter != null -> {
+                    item(key = "empty_filter_card") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .zIndex(1f)
+                                .background(tapColors.bgPrimary)
+                                .padding(horizontal = 20.dp, vertical = 12.dp)
+                        ) {
+                            EmptyFilterMatchCard(
+                                onResetFilter = { onSelectBlockColorFilter(null) }
                             )
                         }
                     }
                 }
-            } else {
-                groupedTransactions.entries.forEachIndexed { groupIdx, (dayLabel, txsInDay) ->
-                    item(key = "tx_group_${selectedCard.uid}_$groupIdx") {
-                        val dayNet = txsInDay.sumOf { it.amount }
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .zIndex(1f)
-                                .background(TapBgPrimary)
-                                .padding(horizontal = 20.dp)
-                                .padding(top = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Row(
+
+                else -> {
+                    groupedTransactions.entries.forEachIndexed { groupIdx, (dayLabel, txsInDay) ->
+                        item(key = "tx_group_${selectedCard.uid}_$groupIdx") {
+                            val dayNet = txsInDay.sumOf { it.amount }
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .zIndex(1f)
+                                    .background(tapColors.bgPrimary)
+                                    .padding(horizontal = 20.dp)
+                                    .padding(top = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
-                                    text = dayLabel,
-                                    color = TapTextPrimary,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    text = formatSignedRupiah(dayNet),
-                                    color = TapTextSecondary,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-
-                            BubbleContainer(verticalSpacing = 8.dp) {
-                                txsInDay.forEach { tx ->
-                                    TransactionRow(
-                                        tx = tx,
-                                        onClick = { onEditTransaction(tx) }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = dayLabel,
+                                        color = tapColors.textPrimary,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.weight(1f)
                                     )
+                                    Text(
+                                        text = formatSignedRupiah(dayNet),
+                                        color = tapColors.textSecondary,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+
+                                SurfaceCard(
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalSpacing = 0.dp
+                                ) {
+                                    txsInDay.forEachIndexed { index, tx ->
+                                        TransactionRow(
+                                            transaction = tx,
+                                            showDivider = index < txsInDay.lastIndex,
+                                            onClick = { onEditTransaction(tx) }
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+
+            item(key = "theme_toggle_footer") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .zIndex(1f)
+                        .background(tapColors.bgPrimary)
+                        .padding(top = 24.dp, bottom = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ThemeToggleButton(
+                        isDarkTheme = uiState.isDarkTheme,
+                        onToggleTheme = onToggleTheme
+                    )
+                }
+            }
         }
     }
+}
+
+@Deprecated("Temporary compatibility overload until MainActivity is updated in Task 6.")
+@Composable
+fun HomeScreen(
+    cards: List<CardEntity>,
+    transactionsByCard: Map<String, List<TransactionEntity>>,
+    isCardsLoaded: Boolean,
+    onOpenDetail: (String) -> Unit,
+    onOpenScan: () -> Unit,
+    onEditCardLabel: (CardEntity) -> Unit,
+    onEditTransaction: (TransactionEntity) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    HomeScreen(
+        uiState = TapSaldoUiState(
+            cards = cards,
+            transactionsByCard = transactionsByCard,
+            isCardsLoaded = isCardsLoaded
+        ),
+        onOpenCardDetails = { card -> onOpenDetail(card.uid) },
+        onOpenStatements = {},
+        onEditLabel = onEditCardLabel,
+        onScanNfc = onOpenScan,
+        onEditTransaction = onEditTransaction,
+        onSelectBlockColorFilter = {},
+        onToggleTheme = {},
+        modifier = modifier
+    )
+}
+
+private data class HomeCardAnalytics(
+    val sixDayBars: List<Float>,
+    val lastTopUp: TransactionEntity?,
+    val todaySpend: TodaySpendSummary,
+    val latestTodaySpend: TransactionEntity?
+)
+
+private fun findLatestTodaySpend(
+    transactions: List<TransactionEntity>,
+    nowMillis: Long
+): TransactionEntity? {
+    val nowCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+    val targetYear = nowCal.get(Calendar.YEAR)
+    val targetDay = nowCal.get(Calendar.DAY_OF_YEAR)
+    val txCal = Calendar.getInstance()
+
+    return transactions
+        .filter { tx ->
+            if (tx.amount >= 0L) return@filter false
+            txCal.timeInMillis = tx.timestamp
+            txCal.get(Calendar.YEAR) == targetYear && txCal.get(Calendar.DAY_OF_YEAR) == targetDay
+        }
+        .maxWithOrNull(compareBy<TransactionEntity> { it.timestamp }.thenBy { it.sequenceNumber })
 }
 
 @Composable
@@ -288,6 +399,8 @@ private fun MinimalistPagerTopBar(
     currentPage: Int,
     onDotClick: (Int) -> Unit
 ) {
+    val tapColors = LocalTapColors.current
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -305,7 +418,7 @@ private fun MinimalistPagerTopBar(
                     label = "pagerDotWidth"
                 )
                 val color by animateColorAsState(
-                    targetValue = if (isSelected) TapTextPrimary else Color(0xFF3F3F4E),
+                    targetValue = if (isSelected) tapColors.textPrimary else tapColors.textMuted.copy(alpha = 0.45f),
                     label = "pagerDotColor"
                 )
                 Box(
@@ -322,143 +435,346 @@ private fun MinimalistPagerTopBar(
 }
 
 @Composable
-private fun BalanceAndScanBubble(
+private fun BalanceSummaryCard(
     card: CardEntity,
-    onScanClick: () -> Unit
+    analytics: HomeCardAnalytics,
+    onViewDetails: () -> Unit,
+    onEditLabel: () -> Unit,
+    onScanNfc: () -> Unit
 ) {
-    BubbleContainer(verticalSpacing = 14.dp) {
+    val tapColors = LocalTapColors.current
+
+    SurfaceCard(verticalSpacing = 14.dp) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     text = formatRupiah(card.lastBalance),
-                    color = TapTextPrimary,
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.ExtraBold
+                    color = tapColors.textPrimary,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = if (card.isActive) "Card Balance · Primary Active" else "Card Balance · Saved Offline",
-                    color = TapTextSecondary,
+                    text = "Card Balance",
+                    color = tapColors.textSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
                 )
+                Spacer(modifier = Modifier.height(2.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(tapColors.bgElevated)
+                        .border(1.dp, tapColors.borderSubtle, CircleShape)
+                        .clickable(onClick = onViewDetails)
+                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = "View",
+                        color = tapColors.textPrimary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
             }
 
-            Box(
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .background(TapAccentGreenBg)
-                    .border(1.dp, TapAccentGreen.copy(alpha = 0.65f), CircleShape)
-                    .padding(horizontal = 10.dp, vertical = 5.dp)
-            ) {
-                Text(
-                    text = "• ${formatRelativeTime(card.lastScannedAt)}",
-                    color = TapAccentGreen,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
+            ActivityBarChart(bars = analytics.sixDayBars)
         }
 
-        Button(
-            onClick = onScanClick,
-            shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = TapTextPrimary,
-                contentColor = TapBgPrimary
-            ),
-            contentPadding = PaddingValues(vertical = 14.dp),
-            modifier = Modifier.fillMaxWidth()
+        HorizontalDivider(color = tapColors.borderSubtle, thickness = 1.dp)
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Nfc,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = "Last Top-up",
+                    color = tapColors.textPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                val lastTopUpSubtitle = analytics.lastTopUp?.let {
+                    formatRelativeTime(it.timestamp)
+                } ?: "Belum ada top-up"
+                Text(
+                    text = lastTopUpSubtitle,
+                    color = tapColors.textSecondary,
+                    fontSize = 11.sp
+                )
+            }
+
+            val topUpAmountText = analytics.lastTopUp?.let { formatSignedRupiah(it.amount) } ?: "—"
             Text(
-                text = "Scan NFC Card",
-                fontSize = 15.sp,
+                text = topUpAmountText,
+                color = if (analytics.lastTopUp != null) tapColors.accentGreen else tapColors.textSecondary,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
             )
         }
-    }
-}
 
-@Composable
-private fun CardLabelQuickBubble(
-    card: CardEntity,
-    onClick: () -> Unit
-) {
-    BubbleContainer(
-        modifier = Modifier.clickable(onClick = onClick),
-        verticalSpacing = 0.dp
-    ) {
+        HorizontalDivider(color = tapColors.borderSubtle, thickness = 1.dp)
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(TapAccentLavenderBg),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.Label,
-                    contentDescription = null,
-                    tint = TapAccentLavender,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = card.customLabel,
-                    color = TapTextPrimary,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Bold
+                    text = "Today's Spend",
+                    color = tapColors.textPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
                 )
+                val spendTimeSubtitle = analytics.latestTodaySpend?.let {
+                    formatTimeOnly(it.timestamp)
+                } ?: "Hari ini"
                 Text(
-                    text = "Ubah nama custom kartu",
-                    color = TapTextSecondary,
+                    text = spendTimeSubtitle,
+                    color = tapColors.textSecondary,
                     fontSize = 11.sp
                 )
             }
 
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = formatRupiah(analytics.todaySpend.totalSpend),
+                    color = tapColors.textPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = analytics.latestTodaySpend?.displayTitle ?: "Belum ada transaksi",
+                    color = tapColors.textSecondary,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            OutlinedButton(
+                onClick = onEditLabel,
+                shape = CircleShape,
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = tapColors.bgElevated,
+                    contentColor = tapColors.textPrimary
+                ),
+                border = BorderStroke(1.dp, tapColors.borderSubtle),
+                contentPadding = PaddingValues(vertical = 13.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = "Edit Label",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+            }
+
+            Button(
+                onClick = onScanNfc,
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = tapColors.primaryButtonBg,
+                    contentColor = tapColors.primaryButtonText
+                ),
+                contentPadding = PaddingValues(vertical = 13.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Nfc,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Scan NFC",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatementsEntryCard(
+    onClick: () -> Unit
+) {
+    val tapColors = LocalTapColors.current
+    val shape = RoundedCornerShape(18.dp)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(tapColors.bgSurface)
+            .border(1.dp, tapColors.borderSubtle, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(tapColors.accentGreenBg),
+            contentAlignment = Alignment.Center
+        ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = TapTextSecondary
+                imageVector = Icons.AutoMirrored.Rounded.ReceiptLong,
+                contentDescription = "Statements",
+                tint = tapColors.accentGreen,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = "Statements",
+                color = tapColors.textPrimary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = "Monthly reports",
+                color = tapColors.textSecondary,
+                fontSize = 12.sp
+            )
+        }
+
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = tapColors.textSecondary
+        )
+    }
+}
+
+@Composable
+private fun EmptyTransactionsCard() {
+    val tapColors = LocalTapColors.current
+
+    SurfaceCard(verticalSpacing = 6.dp) {
+        Text(
+            text = "Belum ada riwayat transaksi tercatat",
+            color = tapColors.textPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = "Transaksi dari chip kartu atau perubahan saldo akan otomatis tersimpan setiap kali kamu melakukan scan NFC.",
+            color = tapColors.textSecondary,
+            fontSize = 12.sp
+        )
+    }
+}
+
+@Composable
+private fun EmptyFilterMatchCard(
+    onResetFilter: () -> Unit
+) {
+    val tapColors = LocalTapColors.current
+
+    SurfaceCard(verticalSpacing = 12.dp) {
+        Text(
+            text = "Tidak ada transaksi dengan warna blok ini",
+            color = tapColors.textPrimary,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Text(
+            text = "Pilih warna blok lain atau reset filter untuk melihat semua transaksi pada kartu ini.",
+            color = tapColors.textSecondary,
+            fontSize = 12.sp
+        )
+        Button(
+            onClick = onResetFilter,
+            shape = CircleShape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = tapColors.bgElevated,
+                contentColor = tapColors.textPrimary
+            ),
+            border = BorderStroke(1.dp, tapColors.borderSubtle),
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp)
+        ) {
+            Text(
+                text = "Reset Filter",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
             )
         }
     }
 }
 
 @Composable
-private fun BubbleContainer(
-    modifier: Modifier = Modifier,
-    verticalSpacing: androidx.compose.ui.unit.Dp = 10.dp,
-    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
+private fun ThemeToggleButton(
+    isDarkTheme: Boolean,
+    onToggleTheme: () -> Unit
 ) {
+    val tapColors = LocalTapColors.current
+
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(tapColors.bgSurface)
+            .border(1.dp, tapColors.borderSubtle, CircleShape)
+            .clickable(onClick = onToggleTheme),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = if (isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+            contentDescription = if (isDarkTheme) "Switch to Light Mode" else "Switch to Dark Mode",
+            tint = tapColors.textPrimary,
+            modifier = Modifier.size(22.dp)
+        )
+    }
+}
+
+@Composable
+private fun SurfaceCard(
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(18.dp),
+    verticalSpacing: Dp = 10.dp,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val tapColors = LocalTapColors.current
     val shape = RoundedCornerShape(24.dp)
+
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(TapBgSurface)
-            .border(1.dp, TapBorderSubtle, shape)
-            .padding(18.dp),
+            .background(tapColors.bgSurface)
+            .border(1.dp, tapColors.borderSubtle, shape)
+            .padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(verticalSpacing)
     ) {
         content()
@@ -467,33 +783,38 @@ private fun BubbleContainer(
 
 @Composable
 private fun EmptyWalletState(
-    onOpenScan: () -> Unit
+    isDarkTheme: Boolean,
+    onScanNfc: () -> Unit,
+    onToggleTheme: () -> Unit
 ) {
-    Box(
+    val tapColors = LocalTapColors.current
+
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(28.dp),
-        contentAlignment = Alignment.Center
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        BubbleContainer(verticalSpacing = 16.dp) {
+        SurfaceCard(verticalSpacing = 16.dp) {
             Box(
                 modifier = Modifier
                     .size(56.dp)
                     .clip(CircleShape)
-                    .background(TapAccentGreenBg)
+                    .background(tapColors.accentGreenBg)
                     .align(Alignment.CenterHorizontally),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Nfc,
                     contentDescription = null,
-                    tint = TapAccentGreen,
+                    tint = tapColors.accentGreen,
                     modifier = Modifier.size(28.dp)
                 )
             }
             Text(
                 text = "TapSaldo Siap Membaca Kartu",
-                color = TapTextPrimary,
+                color = tapColors.textPrimary,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
@@ -501,27 +822,40 @@ private fun EmptyWalletState(
             )
             Text(
                 text = "Tempelkan kartu e-money ke belakang HP kapan saja, atau tekan tombol di bawah untuk menyimpan kartu pertamamu.",
-                color = TapTextMuted,
+                color = tapColors.textMuted,
                 fontSize = 13.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth()
             )
             Button(
-                onClick = onOpenScan,
+                onClick = onScanNfc,
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = TapTextPrimary,
-                    contentColor = TapBgPrimary
+                    containerColor = tapColors.primaryButtonBg,
+                    contentColor = tapColors.primaryButtonText
                 ),
                 contentPadding = PaddingValues(vertical = 14.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
+                Icon(
+                    imageVector = Icons.Rounded.Nfc,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Scan NFC Card",
+                    text = "Scan NFC",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
         }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        ThemeToggleButton(
+            isDarkTheme = isDarkTheme,
+            onToggleTheme = onToggleTheme
+        )
     }
 }
