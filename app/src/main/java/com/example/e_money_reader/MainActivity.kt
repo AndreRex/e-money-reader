@@ -7,6 +7,7 @@ import android.nfc.Tag
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -18,17 +19,20 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
+import com.example.e_money_reader.ui.ActiveModalSheet
 import com.example.e_money_reader.ui.ScanUiState
 import com.example.e_money_reader.ui.TapSaldoViewModel
+import com.example.e_money_reader.ui.components.CardDetailsSheet
+import com.example.e_money_reader.ui.components.CardVariantPickerSheet
 import com.example.e_money_reader.ui.components.EditCardLabelSheet
 import com.example.e_money_reader.ui.components.EditTransactionSheet
-import com.example.e_money_reader.ui.screens.CardDetailsScreen
+import com.example.e_money_reader.ui.components.RemoveCardConfirmSheet
+import com.example.e_money_reader.ui.components.StatementMonthDetailSheet
+import com.example.e_money_reader.ui.components.StatementsSheet
 import com.example.e_money_reader.ui.screens.HomeScreen
 import com.example.e_money_reader.ui.screens.ScanNfcScreen
 import com.example.e_money_reader.ui.theme.TapSaldoTheme
@@ -43,24 +47,26 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT)
-        )
+        applyEdgeToEdge(isDarkTheme = viewModel.uiState.value.isDarkTheme)
 
         nfcAdapter = NfcAdapter.getDefaultAdapter(this)
         syncNfcStatus()
         extractTagFromIntent(intent)?.let(viewModel::onNfcTagDiscovered)
 
         setContent {
-            TapSaldoTheme {
-                val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+            LaunchedEffect(uiState.isDarkTheme) {
+                applyEdgeToEdge(isDarkTheme = uiState.isDarkTheme)
+            }
+
+            TapSaldoTheme(darkTheme = uiState.isDarkTheme) {
                 val navController = rememberNavController()
                 val backStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = backStackEntry?.destination?.route
                 val lifecycleOwner = LocalLifecycleOwner.current
 
-                // Enable NFC Reader Mode when Activity is RESUMED and no Edit modal sheet is open
+                // Enable NFC Reader Mode when Activity is RESUMED and no modal sheet is open
                 DisposableEffect(lifecycleOwner, uiState.isModalSheetOpen) {
                     val observer = LifecycleEventObserver { _, event ->
                         when (event) {
@@ -102,48 +108,28 @@ class MainActivity : AppCompatActivity() {
                 ) {
                     composable(ROUTE_HOME) {
                         HomeScreen(
-                            cards = uiState.cards,
-                            transactionsByCard = uiState.transactionsByCard,
-                            isCardsLoaded = uiState.isCardsLoaded,
-                            onOpenDetail = { uid ->
-                                navController.navigate("details/$uid") {
-                                    launchSingleTop = true
-                                }
+                            uiState = uiState,
+                            onOpenCardDetails = { card ->
+                                viewModel.pushSheet(ActiveModalSheet.CardDetails(card.uid))
                             },
-                            onOpenScan = {
+                            onOpenStatements = { card ->
+                                viewModel.pushSheet(ActiveModalSheet.Statements(card.uid))
+                            },
+                            onEditLabel = { card ->
+                                viewModel.pushSheet(ActiveModalSheet.EditCardLabel(card.uid))
+                            },
+                            onScanNfc = {
                                 viewModel.startManualScan()
                                 navController.navigate(ROUTE_SCAN) {
                                     launchSingleTop = true
                                 }
                             },
-                            onEditCardLabel = viewModel::openEditCardLabel,
-                            onEditTransaction = viewModel::openEditTransaction
+                            onEditTransaction = { tx ->
+                                viewModel.pushSheet(ActiveModalSheet.EditTransaction(tx))
+                            },
+                            onSelectBlockColorFilter = viewModel::setHomeBlockColorFilter,
+                            onToggleTheme = viewModel::toggleTheme
                         )
-                    }
-
-                    composable(
-                        route = ROUTE_DETAILS,
-                        arguments = listOf(navArgument("uid") { type = NavType.StringType })
-                    ) { entry ->
-                        val uid = entry.arguments?.getString("uid").orEmpty()
-                        val card = uiState.cards.firstOrNull { it.uid == uid }
-                        if (card != null) {
-                            CardDetailsScreen(
-                                card = card,
-                                transactions = uiState.transactionsByCard[uid].orEmpty(),
-                                onBack = { navController.popBackStack() },
-                                onEditCardLabel = viewModel::openEditCardLabel,
-                                onEditTransaction = viewModel::openEditTransaction,
-                                onSetActive = viewModel::setActiveCard,
-                                onDeleteCard = viewModel::deleteCard
-                            )
-                        } else if (uiState.isCardsLoaded) {
-                            LaunchedEffect(uid) {
-                                if (navController.currentBackStackEntry?.destination?.route == ROUTE_DETAILS) {
-                                    navController.popBackStack()
-                                }
-                            }
-                        }
                     }
 
                     composable(ROUTE_SCAN) {
@@ -169,24 +155,148 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
 
-                uiState.editingCardForLabel?.let { cardToEdit ->
-                    EditCardLabelSheet(
-                        card = cardToEdit,
-                        onDismiss = viewModel::dismissSheets,
-                        onSave = { newLabel ->
-                            viewModel.saveCardLabel(cardToEdit.uid, newLabel)
-                        }
-                    )
+                BackHandler(enabled = uiState.isModalSheetOpen) {
+                    if (uiState.sheetStack.isNotEmpty()) {
+                        viewModel.popSheet()
+                    } else {
+                        viewModel.dismissSheets()
+                    }
                 }
 
-                uiState.editingTransaction?.let { txToEdit ->
-                    EditTransactionSheet(
-                        tx = txToEdit,
-                        onDismiss = viewModel::dismissSheets,
-                        onSave = { customTitle, category ->
-                            viewModel.saveTransactionEdits(txToEdit.id, customTitle, category)
+                uiState.sheetStack.lastOrNull()?.let { activeSheet ->
+                    when (activeSheet) {
+                        is ActiveModalSheet.CardDetails -> {
+                            val card = uiState.cards.firstOrNull { it.uid == activeSheet.uid }
+                            if (card != null) {
+                                CardDetailsSheet(
+                                    card = card,
+                                    onDismiss = viewModel::popSheet,
+                                    onOpenVariantPicker = {
+                                        viewModel.pushSheet(ActiveModalSheet.CardVariantPicker(card.uid))
+                                    },
+                                    onOpenRemoveConfirm = {
+                                        viewModel.pushSheet(ActiveModalSheet.RemoveCardConfirm(card.uid))
+                                    },
+                                    onSetActiveCard = {
+                                        viewModel.setActiveCard(card.uid)
+                                    },
+                                    onEditLabel = {
+                                        viewModel.pushSheet(ActiveModalSheet.EditCardLabel(card.uid))
+                                    }
+                                )
+                            }
                         }
-                    )
+
+                        is ActiveModalSheet.CardVariantPicker -> {
+                            val card = uiState.cards.firstOrNull { it.uid == activeSheet.uid }
+                            if (card != null) {
+                                CardVariantPickerSheet(
+                                    card = card,
+                                    isDarkTheme = uiState.isDarkTheme,
+                                    onDismiss = viewModel::popSheet,
+                                    onSelectVariant = { variant ->
+                                        viewModel.updateCardVariant(card.uid, variant)
+                                        viewModel.popSheet()
+                                    }
+                                )
+                            }
+                        }
+
+                        is ActiveModalSheet.RemoveCardConfirm -> {
+                            val card = uiState.cards.firstOrNull { it.uid == activeSheet.uid }
+                            if (card != null) {
+                                RemoveCardConfirmSheet(
+                                    card = card,
+                                    onDismiss = viewModel::popSheet,
+                                    onConfirmRemove = {
+                                        viewModel.deleteCard(card.uid)
+                                    }
+                                )
+                            }
+                        }
+
+                        is ActiveModalSheet.EditCardLabel -> {
+                            val card = uiState.cards.firstOrNull { it.uid == activeSheet.uid }
+                            if (card != null) {
+                                EditCardLabelSheet(
+                                    card = card,
+                                    onDismiss = viewModel::popSheet,
+                                    onSave = { newLabel ->
+                                        viewModel.saveCardLabel(card.uid, newLabel)
+                                        viewModel.popSheet()
+                                    }
+                                )
+                            }
+                        }
+
+                        is ActiveModalSheet.Statements -> {
+                            val card = uiState.cards.firstOrNull { it.uid == activeSheet.uid }
+                            if (card != null) {
+                                StatementsSheet(
+                                    card = card,
+                                    transactions = uiState.transactionsByCard[card.uid].orEmpty(),
+                                    onDismiss = viewModel::popSheet,
+                                    onSelectMonth = { year, month ->
+                                        viewModel.setMonthBlockColorFilter(null)
+                                        viewModel.pushSheet(
+                                            ActiveModalSheet.StatementMonthDetail(
+                                                uid = card.uid,
+                                                year = year,
+                                                month = month
+                                            )
+                                        )
+                                    }
+                                )
+                            }
+                        }
+
+                        is ActiveModalSheet.StatementMonthDetail -> {
+                            val card = uiState.cards.firstOrNull { it.uid == activeSheet.uid }
+                            if (card != null) {
+                                StatementMonthDetailSheet(
+                                    card = card,
+                                    transactions = uiState.transactionsByCard[card.uid].orEmpty(),
+                                    year = activeSheet.year,
+                                    month = activeSheet.month,
+                                    selectedBlockColorHex = uiState.monthBlockColorFilter,
+                                    onDismiss = viewModel::popSheet,
+                                    onSelectMonth = { year, month ->
+                                        viewModel.popSheet()
+                                        viewModel.pushSheet(
+                                            ActiveModalSheet.StatementMonthDetail(
+                                                uid = card.uid,
+                                                year = year,
+                                                month = month
+                                            )
+                                        )
+                                    },
+                                    onSelectBlockColorFilter = viewModel::setMonthBlockColorFilter,
+                                    onEditTransaction = { tx ->
+                                        viewModel.pushSheet(ActiveModalSheet.EditTransaction(tx))
+                                    }
+                                )
+                            }
+                        }
+
+                        is ActiveModalSheet.EditTransaction -> {
+                            val latestTx = uiState.transactionsByCard[activeSheet.transaction.cardUid]
+                                ?.firstOrNull { it.id == activeSheet.transaction.id }
+                                ?: activeSheet.transaction
+                            EditTransactionSheet(
+                                transaction = latestTx,
+                                onDismiss = viewModel::popSheet,
+                                onSave = { customTitle, category, blockColorHex ->
+                                    viewModel.updateTransaction(
+                                        id = latestTx.id,
+                                        customTitle = customTitle,
+                                        category = category,
+                                        blockColorHex = blockColorHex
+                                    )
+                                    viewModel.popSheet()
+                                }
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -195,6 +305,18 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         extractTagFromIntent(intent)?.let(viewModel::onNfcTagDiscovered)
+    }
+
+    private fun applyEdgeToEdge(isDarkTheme: Boolean) {
+        val barStyle = if (isDarkTheme) {
+            SystemBarStyle.dark(Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        }
+        enableEdgeToEdge(
+            statusBarStyle = barStyle,
+            navigationBarStyle = barStyle
+        )
     }
 
     private fun syncNfcStatus() {
@@ -235,7 +357,6 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val ROUTE_HOME = "home"
-        private const val ROUTE_DETAILS = "details/{uid}"
         private const val ROUTE_SCAN = "scan"
     }
 }

@@ -339,35 +339,6 @@ fun HomeScreen(
     }
 }
 
-@Deprecated("Temporary compatibility overload until MainActivity is updated in Task 6.")
-@Composable
-fun HomeScreen(
-    cards: List<CardEntity>,
-    transactionsByCard: Map<String, List<TransactionEntity>>,
-    isCardsLoaded: Boolean,
-    onOpenDetail: (String) -> Unit,
-    onOpenScan: () -> Unit,
-    onEditCardLabel: (CardEntity) -> Unit,
-    onEditTransaction: (TransactionEntity) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    HomeScreen(
-        uiState = TapSaldoUiState(
-            cards = cards,
-            transactionsByCard = transactionsByCard,
-            isCardsLoaded = isCardsLoaded
-        ),
-        onOpenCardDetails = { card -> onOpenDetail(card.uid) },
-        onOpenStatements = {},
-        onEditLabel = onEditCardLabel,
-        onScanNfc = onOpenScan,
-        onEditTransaction = onEditTransaction,
-        onSelectBlockColorFilter = {},
-        onToggleTheme = {},
-        modifier = modifier
-    )
-}
-
 private data class HomeCardAnalytics(
     val sixDayBars: List<Float>,
     val lastTopUp: TransactionEntity?,

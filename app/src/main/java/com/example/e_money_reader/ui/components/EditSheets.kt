@@ -514,21 +514,3 @@ fun EditTransactionSheet(
     }
 }
 
-@Deprecated(
-    message = "Temporary compatibility overload for MainActivity until Task 6 migrates to ModalBottomSheet stack",
-    replaceWith = ReplaceWith(
-        "EditTransactionSheet(transaction = tx, onDismiss = onDismiss, onSave = { title, cat, _ -> onSave(title, cat) })"
-    )
-)
-@Composable
-fun EditTransactionSheet(
-    tx: TransactionEntity,
-    onDismiss: () -> Unit,
-    onSave: (String?, TransactionCategory) -> Unit
-) {
-    EditTransactionSheet(
-        transaction = tx,
-        onDismiss = onDismiss,
-        onSave = { customTitle, category, _ -> onSave(customTitle, category) }
-    )
-}

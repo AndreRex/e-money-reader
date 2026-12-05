@@ -4,6 +4,7 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -15,18 +16,25 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Check
@@ -42,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -53,18 +62,10 @@ import com.example.e_money_reader.BuildConfig
 import com.example.e_money_reader.data.local.CardEntity
 import com.example.e_money_reader.data.local.CardIssuer
 import com.example.e_money_reader.ui.ScanUiState
-import com.example.e_money_reader.ui.theme.TapAccentGreen
-import com.example.e_money_reader.ui.theme.TapAccentGreenBg
-import com.example.e_money_reader.ui.theme.TapAccentRed
-import com.example.e_money_reader.ui.theme.TapAccentRedBg
-import com.example.e_money_reader.ui.theme.TapBgElevated
-import com.example.e_money_reader.ui.theme.TapBgPrimary
-import com.example.e_money_reader.ui.theme.TapBgSurface
-import com.example.e_money_reader.ui.theme.TapBorderSubtle
-import com.example.e_money_reader.ui.theme.TapTextPrimary
-import com.example.e_money_reader.ui.theme.TapTextSecondary
+import com.example.e_money_reader.ui.components.CardOrientation
+import com.example.e_money_reader.ui.components.CardVisual
+import com.example.e_money_reader.ui.theme.LocalTapColors
 import com.example.e_money_reader.ui.theme.formatRupiah
-import com.example.e_money_reader.ui.theme.issuerCardGradient
 
 @Composable
 fun ScanNfcScreen(
@@ -78,6 +79,7 @@ fun ScanNfcScreen(
     onSimulateDebugScan: (CardIssuer) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tapColors = LocalTapColors.current
     val context = LocalContext.current
 
     BackHandler {
@@ -91,7 +93,7 @@ fun ScanNfcScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(TapBgPrimary)
+            .background(tapColors.bgPrimary)
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 14.dp)
@@ -105,14 +107,23 @@ fun ScanNfcScreen(
                 modifier = Modifier
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(TapBgSurface)
-                    .clickable(onClick = onCancel),
+                    .background(tapColors.bgSurface)
+                    .border(1.dp, tapColors.borderSubtle, CircleShape)
+                    .clickable(
+                        onClick = {
+                            if (scanState is ScanUiState.Success) {
+                                onKeepCurrentActive()
+                            } else {
+                                onCancel()
+                            }
+                        }
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = "Back",
-                    tint = TapTextPrimary,
+                    tint = tapColors.textPrimary,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -123,7 +134,7 @@ fun ScanNfcScreen(
                     is ScanUiState.Error -> "Scan Failed"
                     else -> "Scan NFC Card"
                 },
-                color = TapTextPrimary,
+                color = tapColors.textPrimary,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -146,7 +157,7 @@ fun ScanNfcScreen(
                 ScanErrorContent(
                     message = scanState.message,
                     onRetry = onRetry,
-                    onCancel = onCancel,
+                    onBackToHome = onCancel,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -178,19 +189,31 @@ private fun ScanWaitingContent(
     onSimulateDebugScan: (CardIssuer) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tapColors = LocalTapColors.current
     val infiniteTransition = rememberInfiniteTransition(label = "nfcPulse")
     val pulseScale by infiniteTransition.animateFloat(
-        initialValue = 0.92f,
-        targetValue = 1.08f,
+        initialValue = 0.93f,
+        targetValue = 1.07f,
         animationSpec = infiniteRepeatable(
             animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "pulseScale"
     )
+    val sweepFraction by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1600, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "sweepFraction"
+    )
 
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(modifier = Modifier.weight(1f))
@@ -203,29 +226,37 @@ private fun ScanWaitingContent(
                     scaleY = pulseScale
                 }
                 .clip(CircleShape)
-                .background(TapAccentGreen.copy(alpha = 0.08f))
-                .border(1.dp, TapAccentGreen.copy(alpha = 0.25f), CircleShape),
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            tapColors.accentGreen.copy(alpha = 0.22f),
+                            tapColors.accentGreen.copy(alpha = 0.06f),
+                            Color.Transparent
+                        )
+                    )
+                )
+                .border(1.dp, tapColors.accentGreen.copy(alpha = 0.25f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Box(
                 modifier = Modifier
                     .size(126.dp)
                     .clip(CircleShape)
-                    .background(TapAccentGreen.copy(alpha = 0.16f))
-                    .border(1.5.dp, TapAccentGreen.copy(alpha = 0.45f), CircleShape),
+                    .background(tapColors.accentGreen.copy(alpha = 0.16f))
+                    .border(1.5.dp, tapColors.accentGreen.copy(alpha = 0.45f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Box(
                     modifier = Modifier
                         .size(68.dp)
                         .clip(CircleShape)
-                        .background(TapAccentGreen),
+                        .background(tapColors.accentGreen),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Nfc,
                         contentDescription = null,
-                        tint = TapBgPrimary,
+                        tint = Color.White,
                         modifier = Modifier.size(34.dp)
                     )
                 }
@@ -236,8 +267,8 @@ private fun ScanWaitingContent(
 
         Text(
             text = "Hold card against phone back",
-            color = TapTextPrimary,
-            fontSize = 20.sp,
+            color = tapColors.textPrimary,
+            fontSize = 21.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
         )
@@ -245,50 +276,99 @@ private fun ScanWaitingContent(
         Spacer(modifier = Modifier.size(8.dp))
 
         Text(
-            text = "Compatible with Mandiri e-Money, BCA Flazz, BNI TapCash & BRI Brizzi",
-            color = TapTextSecondary,
+            text = "Keep your Mandiri e-Money, BCA Flazz, BNI TapCash, or BRI Brizzi card steady until the read completes.",
+            color = tapColors.textSecondary,
             fontSize = 13.sp,
+            lineHeight = 19.sp,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 16.dp)
+            modifier = Modifier.padding(horizontal = 12.dp)
         )
 
-        Spacer(modifier = Modifier.size(16.dp))
+        Spacer(modifier = Modifier.size(22.dp))
 
         when {
             !isNfcSupported -> {
                 StatusPill(
-                    text = "● Sensor NFC tidak tersedia di perangkat ini",
-                    bg = TapAccentRedBg,
-                    fg = TapAccentRed,
-                    border = TapAccentRed
+                    text = "• NFC hardware unavailable on this device",
+                    bg = tapColors.accentRedBg,
+                    fg = tapColors.accentRed,
+                    border = tapColors.accentRed
                 )
             }
 
             !isNfcEnabled -> {
                 StatusPill(
-                    text = "● NFC Nonaktif · Ketuk untuk Buka Pengaturan",
-                    bg = TapAccentRedBg,
-                    fg = TapAccentRed,
-                    border = TapAccentRed,
+                    text = "• NFC Disabled · Tap to Open Settings",
+                    bg = tapColors.accentRedBg,
+                    fg = tapColors.accentRed,
+                    border = tapColors.accentRed,
                     onClick = onOpenNfcSettings
                 )
             }
 
             else -> {
-                StatusPill(
-                    text = "● Antenna Active · 13.56 MHz",
-                    bg = TapAccentGreenBg,
-                    fg = TapAccentGreen,
-                    border = TapAccentGreen
-                )
+                val cardShape = RoundedCornerShape(18.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(cardShape)
+                        .background(tapColors.bgSurface)
+                        .border(1.dp, tapColors.borderSubtle, cardShape)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "• Antenna Active · 13.56 MHz",
+                            color = tapColors.accentGreen,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Step 1 of 2",
+                            color = tapColors.textMuted,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(6.dp)
+                            .clip(CircleShape)
+                            .background(tapColors.bgElevated)
+                    ) {
+                        val indicatorWidth = maxWidth * 0.36f
+                        val travel = maxWidth - indicatorWidth
+                        Box(
+                            modifier = Modifier
+                                .offset(x = travel * sweepFraction)
+                                .width(indicatorWidth)
+                                .fillMaxHeight()
+                                .clip(CircleShape)
+                                .background(tapColors.accentGreen)
+                        )
+                    }
+
+                    Text(
+                        text = "Ready for ISO-DEP contactless tap",
+                        color = tapColors.textSecondary,
+                        fontSize = 12.sp
+                    )
+                }
             }
         }
 
-        if (BuildConfig.DEBUG) {
+        if (BuildConfig.DEBUG || !isNfcSupported) {
             Spacer(modifier = Modifier.size(20.dp))
             Text(
                 text = "Debug Simulator (Emulator):",
-                color = TapTextSecondary,
+                color = tapColors.textSecondary,
                 fontSize = 11.sp
             )
             Spacer(modifier = Modifier.size(8.dp))
@@ -301,14 +381,14 @@ private fun ScanWaitingContent(
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(TapBgElevated)
-                            .border(1.dp, TapBorderSubtle, CircleShape)
+                            .background(tapColors.bgElevated)
+                            .border(1.dp, tapColors.borderSubtle, CircleShape)
                             .clickable { onSimulateDebugScan(issuer) }
                             .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Text(
                             text = "+ $label",
-                            color = TapTextPrimary,
+                            color = tapColors.textPrimary,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -318,14 +398,15 @@ private fun ScanWaitingContent(
         }
 
         Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.size(16.dp))
 
         OutlinedButton(
             onClick = onCancel,
             shape = CircleShape,
-            border = BorderStroke(1.dp, TapBorderSubtle),
+            border = BorderStroke(1.dp, tapColors.borderSubtle),
             colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = TapBgSurface,
-                contentColor = TapTextPrimary
+                containerColor = tapColors.bgSurface,
+                contentColor = tapColors.textPrimary
             ),
             contentPadding = PaddingValues(vertical = 14.dp),
             modifier = Modifier.fillMaxWidth()
@@ -347,31 +428,42 @@ private fun ScanSuccessContent(
     onKeepCurrentActive: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tapColors = LocalTapColors.current
+    val displayLabel = card.customLabel.ifBlank { card.issuer.displayName }
+
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(modifier = Modifier.weight(1f))
 
         Box(
             modifier = Modifier
-                .size(112.dp)
+                .size(104.dp)
                 .clip(CircleShape)
-                .background(TapAccentGreen.copy(alpha = 0.14f))
-                .border(1.5.dp, TapAccentGreen.copy(alpha = 0.5f), CircleShape),
+                .background(tapColors.accentGreen.copy(alpha = 0.12f))
+                .border(
+                    width = 2.dp,
+                    brush = Brush.linearGradient(
+                        colors = listOf(tapColors.accentGreen, tapColors.accentLavender)
+                    ),
+                    shape = CircleShape
+                ),
             contentAlignment = Alignment.Center
         ) {
             Box(
                 modifier = Modifier
                     .size(64.dp)
                     .clip(CircleShape)
-                    .background(TapAccentGreen),
+                    .background(tapColors.accentGreen),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = null,
-                    tint = TapBgPrimary,
+                    tint = Color.White,
                     modifier = Modifier.size(34.dp)
                 )
             }
@@ -381,7 +473,7 @@ private fun ScanSuccessContent(
 
         Text(
             text = "Read successfully",
-            color = TapTextPrimary,
+            color = tapColors.textPrimary,
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold
         )
@@ -389,8 +481,8 @@ private fun ScanSuccessContent(
         Spacer(modifier = Modifier.size(6.dp))
 
         Text(
-            text = "${card.customLabel} balance updated",
-            color = TapTextSecondary,
+            text = "$displayLabel balance verified",
+            color = tapColors.textSecondary,
             fontSize = 13.sp
         )
 
@@ -398,52 +490,29 @@ private fun ScanSuccessContent(
 
         StatusPill(
             text = "• ${card.maskedCardNumber} · ${formatRupiah(card.lastBalance)}",
-            bg = TapAccentGreenBg,
-            fg = TapAccentGreen,
-            border = TapAccentGreen
+            bg = tapColors.accentGreenBg,
+            fg = tapColors.accentGreen,
+            border = tapColors.accentGreen
         )
 
         Spacer(modifier = Modifier.size(20.dp))
 
-        val cardShape = RoundedCornerShape(20.dp)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(cardShape)
-                .background(issuerCardGradient(card.issuer))
-                .border(1.dp, TapAccentGreen.copy(alpha = 0.5f), cardShape)
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(
-                text = "${card.issuer.displayName.uppercase()} · DETECTED",
-                color = Color(0xFFA7F3D0),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            Text(
-                text = card.customLabel,
-                color = TapTextPrimary,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = formatRupiah(card.lastBalance),
-                color = TapTextPrimary,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-        }
+        CardVisual(
+            card = card,
+            orientation = CardOrientation.HORIZONTAL,
+            modifier = Modifier.fillMaxWidth()
+        )
 
         Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.size(20.dp))
 
         if (requiresActiveConfirmation) {
             Button(
                 onClick = onConfirmSetActive,
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = TapTextPrimary,
-                    contentColor = TapBgPrimary
+                    containerColor = tapColors.primaryButtonBg,
+                    contentColor = tapColors.primaryButtonText
                 ),
                 contentPadding = PaddingValues(vertical = 15.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -460,10 +529,10 @@ private fun ScanSuccessContent(
             OutlinedButton(
                 onClick = onKeepCurrentActive,
                 shape = CircleShape,
-                border = BorderStroke(1.dp, TapBorderSubtle),
+                border = BorderStroke(1.dp, tapColors.borderSubtle),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = TapBgSurface,
-                    contentColor = TapTextPrimary
+                    containerColor = tapColors.bgSurface,
+                    contentColor = tapColors.textPrimary
                 ),
                 contentPadding = PaddingValues(vertical = 14.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -479,14 +548,14 @@ private fun ScanSuccessContent(
                 onClick = onConfirmSetActive,
                 shape = CircleShape,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = TapTextPrimary,
-                    contentColor = TapBgPrimary
+                    containerColor = tapColors.primaryButtonBg,
+                    contentColor = tapColors.primaryButtonText
                 ),
                 contentPadding = PaddingValues(vertical = 15.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "Confirm & Done",
+                    text = "Confirm & Set as Active",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -499,64 +568,77 @@ private fun ScanSuccessContent(
 private fun ScanErrorContent(
     message: String,
     onRetry: () -> Unit,
-    onCancel: () -> Unit,
+    onBackToHome: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tapColors = LocalTapColors.current
+    val cardShape = RoundedCornerShape(20.dp)
+
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(modifier = Modifier.weight(1f))
 
-        Box(
+        Column(
             modifier = Modifier
-                .size(104.dp)
-                .clip(CircleShape)
-                .background(TapAccentRedBg)
-                .border(1.5.dp, TapAccentRed.copy(alpha = 0.5f), CircleShape),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .clip(cardShape)
+                .background(tapColors.bgSurface)
+                .border(1.dp, tapColors.borderSubtle, cardShape)
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Icon(
-                imageVector = Icons.Rounded.ErrorOutline,
-                contentDescription = null,
-                tint = TapAccentRed,
-                modifier = Modifier.size(48.dp)
+            Box(
+                modifier = Modifier
+                    .size(84.dp)
+                    .clip(CircleShape)
+                    .background(tapColors.accentRedBg)
+                    .border(1.5.dp, tapColors.accentRed.copy(alpha = 0.5f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ErrorOutline,
+                    contentDescription = null,
+                    tint = tapColors.accentRed,
+                    modifier = Modifier.size(40.dp)
+                )
+            }
+
+            Text(
+                text = "Card Read Failed",
+                color = tapColors.textPrimary,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold
+            )
+
+            Text(
+                text = message,
+                color = tapColors.textSecondary,
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                textAlign = TextAlign.Center
             )
         }
 
-        Spacer(modifier = Modifier.size(18.dp))
-
-        Text(
-            text = "Kartu Tidak Terbaca",
-            color = TapTextPrimary,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(modifier = Modifier.size(8.dp))
-
-        Text(
-            text = message,
-            color = TapTextSecondary,
-            fontSize = 13.sp,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 16.dp)
-        )
-
         Spacer(modifier = Modifier.weight(1f))
+        Spacer(modifier = Modifier.size(20.dp))
 
         Button(
             onClick = onRetry,
             shape = CircleShape,
             colors = ButtonDefaults.buttonColors(
-                containerColor = TapTextPrimary,
-                contentColor = TapBgPrimary
+                containerColor = tapColors.primaryButtonBg,
+                contentColor = tapColors.primaryButtonText
             ),
             contentPadding = PaddingValues(vertical = 15.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                text = "Coba Scan Lagi",
+                text = "Try Again",
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -565,18 +647,18 @@ private fun ScanErrorContent(
         Spacer(modifier = Modifier.size(10.dp))
 
         OutlinedButton(
-            onClick = onCancel,
+            onClick = onBackToHome,
             shape = CircleShape,
-            border = BorderStroke(1.dp, TapBorderSubtle),
+            border = BorderStroke(1.dp, tapColors.borderSubtle),
             colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = TapBgSurface,
-                contentColor = TapTextPrimary
+                containerColor = tapColors.bgSurface,
+                contentColor = tapColors.textPrimary
             ),
             contentPadding = PaddingValues(vertical = 14.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                text = "Kembali",
+                text = "Back to Home",
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold
             )
