@@ -91,7 +91,7 @@ fun CardDetailsSheet(
             CardVisual(
                 card = card,
                 orientation = CardOrientation.VERTICAL,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.width(208.dp)
             )
 
             Row(

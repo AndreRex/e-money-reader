@@ -156,8 +156,7 @@ fun HomeScreen(
         )
 
         val listState = rememberLazyListState()
-        val exposedCardHeight = 136.dp
-        val fullCardHeight = 264.dp
+        val exposedCardHeight = 166.dp
         val exposedCardPx = with(LocalDensity.current) { exposedCardHeight.toPx() }
 
         val cardRevealProgress by remember {
@@ -196,10 +195,9 @@ fun HomeScreen(
                         val card = cards[page]
                         CardVisual(
                             card = card,
-                            orientation = CardOrientation.VERTICAL,
+                            orientation = CardOrientation.HORIZONTAL,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(fullCardHeight)
                                 .clickable { onOpenCardDetails(card) }
                         )
                     }
