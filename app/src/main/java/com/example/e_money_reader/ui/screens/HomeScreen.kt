@@ -81,7 +81,6 @@ fun HomeScreen(
     uiState: TapSaldoUiState,
     onOpenCardDetails: (CardEntity) -> Unit,
     onOpenStatements: (CardEntity) -> Unit,
-    onEditLabel: (CardEntity) -> Unit,
     onScanNfc: () -> Unit,
     onEditTransaction: (TransactionEntity) -> Unit,
     onSelectBlockColorFilter: (String?) -> Unit,
@@ -220,7 +219,6 @@ fun HomeScreen(
                         card = selectedCard,
                         analytics = analyticsSnapshot,
                         onViewDetails = { onOpenCardDetails(selectedCard) },
-                        onEditLabel = { onEditLabel(selectedCard) },
                         onScanNfc = onScanNfc
                     )
 
@@ -408,7 +406,6 @@ private fun BalanceSummaryCard(
     card: CardEntity,
     analytics: HomeCardAnalytics,
     onViewDetails: () -> Unit,
-    onEditLabel: () -> Unit,
     onScanNfc: () -> Unit
 ) {
     val tapColors = LocalTapColors.current
@@ -543,7 +540,7 @@ private fun BalanceSummaryCard(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             OutlinedButton(
-                onClick = onEditLabel,
+                onClick = {},
                 shape = CircleShape,
                 colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = tapColors.bgElevated,
@@ -554,7 +551,7 @@ private fun BalanceSummaryCard(
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
-                    text = "Edit Label",
+                    text = "",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1

@@ -115,9 +115,6 @@ class MainActivity : AppCompatActivity() {
                             onOpenStatements = { card ->
                                 viewModel.pushSheet(ActiveModalSheet.Statements(card.uid))
                             },
-                            onEditLabel = { card ->
-                                viewModel.pushSheet(ActiveModalSheet.EditCardLabel(card.uid))
-                            },
                             onScanNfc = {
                                 viewModel.startManualScan()
                                 navController.navigate(ROUTE_SCAN) {
